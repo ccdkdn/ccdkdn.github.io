@@ -1,10 +1,13 @@
-<!-- index.html - Phiên bản 1.0.0 (19/12/2026)
-Thay đổi so với bản trước:
-- Bản đầu tiên: đăng nhập theo phiên trực, thêm BS mới, khôi phục phiên bằng tên + mật khẩu
-- Quét barcode bằng camera (BarcodeDetector, dự phòng ZXing) và nhập tay mã y tế
-- BN mới / cập nhật BN cũ / cảnh báo BN đang ở BS khác (cùng theo dõi, tiếp nhận bàn giao, hủy)
-- Y lệnh chọn nhiều, ghi chú cộng dồn từng dòng, bàn giao cho BS trong phiên
-- Danh sách Đang theo dõi / Đã hoàn thành, xếp cũ trên - mới dưới
+<!-- index.html - Phiên bản 1.1.1 (21/12/2026)
+Thay đổi so với bản 1.1.0:
+- Gắn sẵn URL Google Apps Script (API) vào file, không cần sửa khi triển khai
+Bản 1.1.0 (21/12/2026) so với 1.0.0:
+- Bỏ quét mã vạch; thay bằng chụp nhãn và đọc chữ (OCR Tesseract.js, tiếng Việt) ngay trên máy
+- Chỉ đọc vùng khung 2 dòng chữ (mã y tế - giới tính - năm sinh, và họ tên), bỏ tên bệnh viện và mã vạch cho nhanh
+- Nạp sẵn bộ đọc chữ khi vào phiên; thu nhỏ ảnh và tăng tương phản trước khi đọc
+- Màn hình kiểm tra thông tin đọc được (sửa mã y tế, tên, giới tính, năm sinh) trước khi tra BN
+- Giới tính bắt buộc chọn khi lưu
+Bản 1.0.0: đăng nhập theo phiên trực, BN mới/cũ, y lệnh, ghi chú cộng dồn, bàn giao, danh sách theo nhóm.
 -->
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8">
@@ -30,7 +33,7 @@ pre{white-space:pre-wrap;font:inherit;font-size:.85rem;margin:6px 0 0;padding:6p
 .bn{padding:8px 10px;border-radius:6px;background:var(--ac);color:var(--on);font-weight:600;margin-bottom:10px}.bn.w{background:var(--wa);color:#fff}
 .ck{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}.ck label{display:flex;align-items:center;gap:8px;margin:0;color:var(--ink);padding:8px;border:1px solid var(--ln);border-radius:6px;background:var(--card)}.ck input{width:auto;margin:0}
 #ov,#sc{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:12px;z-index:5}#sh{max-width:640px;margin:0 auto}
-#sc{background:#000;color:#fff;text-align:center}#vd{width:100%;max-height:70vh;object-fit:cover}
+#sc{background:#000;color:#fff;text-align:center}#vw{position:relative;max-width:640px;margin:0 auto;overflow:hidden}#vd{width:100%;display:block}#fr{position:absolute;border:3px solid #4fc3c3;border-radius:6px;box-shadow:0 0 0 999px rgba(0,0,0,.55)}
 #ts{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px;border-radius:6px;z-index:9}
 #bz{position:fixed;top:0;left:0;right:0;text-align:center;background:var(--ac);color:var(--on);font-size:.8rem;padding:3px;z-index:9}
 [hidden]{display:none!important}
@@ -43,11 +46,11 @@ pre{white-space:pre-wrap;font:inherit;font-size:.85rem;margin:6px 0 0;padding:6p
 <label>Mật khẩu<input id=mk type=password></label>
 <button style="width:100%" onclick=doLogin()>Vào phiên</button></main>
 <main id=mn hidden><header><div><b id=who></b><br><small id=pn></small></div><button class=g onclick=logout()>Đổi phiên</button></header>
-<div class=row><button onclick=scan()>Quét mã</button><button class=g onclick=load()>Làm mới</button></div>
+<div class=row><button onclick=scan()>Chụp nhãn BN</button><button class=g onclick=load()>Làm mới</button></div>
 <div class=row><input id=mm placeholder="Nhập tay mã y tế" style="margin:0"><button class=g style="flex:none" onclick="openP($('#mm').value.trim())">Mở</button></div>
 <div id=ls></div></main>
 <div id=ov hidden><div id=sh></div></div>
-<div id=sc hidden><video id=vd playsinline muted></video><p id=sm></p><button onclick=stopScan()>Đóng</button></div>
+<div id=sc hidden><div id=vw><video id=vd playsinline muted></video><div id=fr></div></div><p id=sm></p><div class=row style="max-width:640px;margin:8px auto"><button onclick=snap()>Chụp và đọc</button><button class=g style="color:#fff" onclick=stopScan()>Đóng</button></div></div>
 <script>
 const API='https://script.google.com/macros/s/AKfycbwYn1ddbWObMlKFN0t5R-5jwG39wyB-jlKo5q4kj35wm4MAmFz6Kg0mLWgs6Bf7D8I/exec';
 const YL=['Cho thuốc','Chờ CLS','Mời hội chẩn','Nhập viện','Ra viện','Bàn giao'],DONE=['Nhập viện','Ra viện','Bàn giao'];
@@ -59,18 +62,18 @@ function toast(m){const t=$('#ts');t.textContent=m;t.hidden=false;clearTimeout(t
 async function initLogin(){$('#mn').hidden=true;$('#lg').hidden=false;try{const j=await api('sessions');$('#ph').innerHTML=j.phien.map(p=>`<option value="${E(p.id)}">${E(p.ten)}</option>`).join('');$('#bs').innerHTML=j.bs.map(b=>`<option>${E(b)}</option>`).join('')+'<option value="__new">+ Thêm tên mới…</option>';$('#nl').hidden=j.bs.length>0?true:false;if(!j.bs.length)$('#bs').value='__new'}catch(e){toast(e.message)}}
 async function doLogin(){const nw=$('#bs').value=='__new',ten=(nw?$('#nm').value:$('#bs').value).trim(),mk=$('#mk').value;if(!ten||!mk)return toast('Nhập tên và mật khẩu');try{const j=await api('login',{phien:$('#ph').value,ten,mk,moi:nw});S={phien:$('#ph').value,pn:$('#ph').selectedOptions[0].text,ten:j.ten,mk};sessionStorage.setItem('s',JSON.stringify(S));initMain()}catch(e){toast(e.message)}}
 function logout(){sessionStorage.removeItem('s');S=null;initLogin()}
-function initMain(){$('#lg').hidden=true;$('#mn').hidden=false;$('#who').textContent=S.ten;$('#pn').textContent=S.pn;load()}
+function initMain(){$('#lg').hidden=true;$('#mn').hidden=false;$('#who').textContent=S.ten;$('#pn').textContent=S.pn;load();setTimeout(()=>getW().catch(()=>{}),1500)}
 async function load(){try{const j=await api('list',S);L=j.rows;DR=j.bs;render()}catch(e){toast(e.message)}}
 const isD=r=>DONE.some(d=>r.YLenh.includes(d)),grp=d=>L.filter(r=>isD(r)==d).sort((a,b)=>a.TGTiepNhan<b.TGTiepNhan?-1:1);
 function card(r,i){const age=r.NamSinh?new Date().getFullYear()-r.NamSinh:'';return `<div class="it ${isD(r)?'d':''}" data-ma="${E(r.MaYTe)}"><b>${i+1}. ${E(r.Ten)}</b> <small>${E(r.GioiTinh)}${age!==''?' · '+age+' tuổi':''} · ${E(r.MaYTe)}</small><div class=m>Tiếp nhận ${fmt(r.TGTiepNhan)} · Thao tác cuối ${fmt(r.TGCuoi)}</div><div class=y>${E(r.YLenh)||'<i>Chưa có y lệnh</i>'}${r.NhanTu?` <em>nhận từ ${E(r.NhanTu)}</em>`:''}${r.cung.length?` <em>cùng theo dõi với ${E(r.cung.join(', '))}</em>`:''}</div>${r.GhiChu?`<pre>${E(r.GhiChu)}</pre>`:''}</div>`}
 function render(){const a=grp(false),d=grp(true);$('#ls').innerHTML=`<h3>Đang theo dõi (${a.length})</h3>${a.map(card).join('')||'<small>Chưa có BN. Quét mã để bắt đầu.</small>'}<h3>Đã hoàn thành (${d.length})</h3>${d.map(card).join('')||'<small>Chưa có BN.</small>'}`}
 $('#ls').onclick=e=>{const c=e.target.closest('.it');if(c)openP(c.dataset.ma)};
-async function openP(ma){if(!ma)return;try{const j=await api('lookup',{...S,ma});P={ma,j,mode:j.status=='mine'?'own':j.status=='new'?'new':null};drawP()}catch(e){toast(e.message)}}
+async function openP(ma,o){if(!ma)return;try{const j=await api('lookup',{...S,ma});if(!j.info&&o)j.info=o;P={ma,j,mode:j.status=='mine'?'own':j.status=='new'?'new':null};drawP()}catch(e){toast(e.message)}}
 function drawP(){const{ma,j}=P,i=j.info||{},m=j.mine||{},cur=m.YLenh||'';let h=`<h2>Mã y tế ${E(ma)}</h2>`;
 if(!P.mode)h+=`<div class="bn w">BN này đang ở danh sách: ${j.others.map(o=>E(o.bs)+(o.yl?' ('+E(o.yl)+')':'')).join('; ')}</div><div class=row><button onclick="pick('cung')">Cùng theo dõi</button><button onclick="pick('nhan')">Tiếp nhận bàn giao</button><button class=g onclick=closeP()>Hủy</button></div>`;
 else h+=`<div class=bn>${{new:'BN mới',own:'Cập nhật BN cũ',cung:'Cùng theo dõi',nhan:'Tiếp nhận bàn giao'}[P.mode]}</div>
 <label>Họ tên<input id=fn value="${E(i.Ten)}"></label>
-<div class=row><label>Giới tính<select id=fg><option>Nam<option ${i.GioiTinh=='Nữ'?'selected':''}>Nữ</select></label><label>Năm sinh<input id=fs type=number value="${E(i.NamSinh)}"></label></div>
+<div class=row><label>Giới tính<select id=fg><option value="">Chọn</option><option ${i.GioiTinh=='Nam'?'selected':''}>Nam</option><option ${i.GioiTinh=='Nữ'?'selected':''}>Nữ</option></select></label><label>Năm sinh<input id=fs type=number value="${E(i.NamSinh)}"></label></div>
 <div class=ck>${YL.map(y=>`<label><input type=checkbox value="${y}" ${cur.includes(y)?'checked':''} onchange=hd()>${y}</label>`).join('')}</div>
 <label id=fdl hidden>Bàn giao cho<select id=fd>${DR.map(d=>`<option>${E(d)}</option>`).join('')}</select></label>
 <label>Ghi chú mới<textarea id=fc rows=3></textarea></label>${m.GhiChu?`<pre>${E(m.GhiChu)}</pre>`:''}
@@ -79,17 +82,27 @@ $('#sh').innerHTML=h;$('#ov').hidden=false;hd()}
 function hd(){const f=$('#fdl');if(f)f.hidden=!document.querySelector('.ck input[value="Bàn giao"]:checked')}
 function pick(m){P.mode=m;drawP()}function closeP(){$('#ov').hidden=true;P=null}
 async function saveP(){const yl=[...document.querySelectorAll('.ck input:checked')].map(c=>c.value),bg=yl.includes('Bàn giao'),den=bg?$('#fd').value:'',ten=$('#fn').value.trim();
-if(!ten)return toast('Nhập họ tên');if(bg&&!den)return toast('Chưa có BS khác trong phiên để bàn giao');
+if(!ten)return toast('Nhập họ tên');if(!$('#fg').value)return toast('Chọn giới tính');if(bg&&!den)return toast('Chưa có BS khác trong phiên để bàn giao');
 try{await api('save',{...S,ma:P.ma,mode:P.mode,bn:{ten,gt:$('#fg').value,ns:$('#fs').value},yl,den,gc:$('#fc').value.trim()});closeP();toast('Đã lưu');load()}catch(e){toast(e.message)}}
-function loadZ(){return window.ZXing?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=()=>no(new Error('Không tải được bộ đọc mã'));document.head.appendChild(s)})}
-async function scan(){$('#sc').hidden=false;$('#sm').textContent='Đưa mã vạch vào khung hình';
-try{stm=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});const v=$('#vd');v.srcObject=stm;await v.play();run=1;let rd;
-if('BarcodeDetector' in window){const d=new BarcodeDetector();rd=async()=>{const r=await d.detect(v);return r[0]&&r[0].rawValue}}
-else{await loadZ();const c=document.createElement('canvas'),x=c.getContext('2d'),h=new Map(),m=new ZXing.MultiFormatReader();h.set(ZXing.DecodeHintType.TRY_HARDER,true);m.setHints(h);
-rd=async()=>{c.width=v.videoWidth;c.height=v.videoHeight;x.drawImage(v,0,0);try{return m.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText()}catch(e){return null}}}
-while(run){const t=await rd().catch(()=>null);if(t){stopScan();toast('Nội dung mã đọc được: '+t);openP(t.trim().split(/[|;,\s]/)[0]);return}await new Promise(r=>setTimeout(r,150))}}
-catch(e){$('#sm').textContent='Không mở được camera: '+e.message}}
-function stopScan(){run=0;stm&&stm.getTracks().forEach(t=>t.stop());$('#sc').hidden=true}
+let W=null,FR=null;
+function loadT(){return window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(new Error('Không tải được bộ đọc chữ'));document.head.appendChild(s)})}
+function getW(){return W||(W=(async()=>{await loadT();const w=await Tesseract.createWorker('vie');await w.setParameters({tessedit_pageseg_mode:'6'});return w})().catch(e=>{W=null;throw e}))}
+function setFr(){const v=$('#vd');if(!v.videoWidth)return;const fw=.92,fh=Math.min(.5,fw*v.videoWidth/5/v.videoHeight);FR={x:(1-fw)/2,y:(1-fh)/2,w:fw,h:fh};const f=$('#fr').style;f.left=FR.x*100+'%';f.top=FR.y*100+'%';f.width=FR.w*100+'%';f.height=FR.h*100+'%'}
+async function scan(){$('#sc').hidden=false;$('#sm').textContent='Đặt 2 dòng chữ đậm (số - giới - năm sinh, và họ tên) vừa khung, tránh mã vạch';getW().catch(()=>{});
+try{stm=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});const v=$('#vd');v.onloadedmetadata=setFr;v.srcObject=stm;await v.play();setFr()}catch(e){$('#sm').textContent='Không mở được camera: '+e.message}}
+function stopScan(){stm&&stm.getTracks().forEach(t=>t.stop());stm=null;$('#sc').hidden=true}
+async function snap(){const v=$('#vd');if(!FR||!v.videoWidth||snap.b)return;snap.b=1;
+try{const sw=FR.w*v.videoWidth,sh=FR.h*v.videoHeight,c=document.createElement('canvas');c.width=1000;c.height=Math.round(sh*1000/sw);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,FR.x*v.videoWidth,FR.y*v.videoHeight,sw,sh,0,0,c.width,c.height);
+const im=x.getImageData(0,0,c.width,c.height),d=im.data;let lo=255,hi=0;for(let i=0;i<d.length;i+=4){const g=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=g;if(g<lo)lo=g;if(g>hi)hi=g}
+const k=255/Math.max(1,hi-lo);for(let i=0;i<d.length;i+=4){d[i]=d[i+1]=d[i+2]=Math.max(0,Math.min(255,(d[i]-lo)*k))}x.putImageData(im,0,0);
+$('#sm').textContent='Đang đọc…';const w=await getW(),r=await w.recognize(c);const o=parseLabel(r.data.text);stopScan();showOcr(o)}
+catch(e){$('#sm').textContent='Lỗi đọc chữ: '+e.message}finally{snap.b=0}}
+function parseLabel(t){const ls=t.split('\n').map(l=>l.trim()).filter(Boolean),fx=z=>z.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1').replace(/S/g,'5').replace(/B/g,'8'),o={ma:'',Ten:'',GioiTinh:'',NamSinh:''};let ci=-1;
+for(let i=0;i<ls.length&&ci<0;i++){const m=ls[i].match(/\d[\dOoIlSB|]{5,}/);if(m){ci=i;o.ma=fx(m[0]).replace(/\D/g,'');const r=ls[i].replace(m[0],' ');o.GioiTinh=/nam/i.test(r)?'Nam':/N[ữưúu]/i.test(r)?'Nữ':'';const y=fx(r).match(/(19|20)\d{2}/);if(y&&+y[0]<=new Date().getFullYear())o.NamSinh=y[0]}}
+const cl=z=>z.replace(/[^\p{L}\s]/gu,' ').replace(/\s+/g,' ').trim();
+o.Ten=ci>=0?cl(ls.slice(ci+1).join(' ')):ls.map(cl).sort((a,b)=>b.length-a.length)[0]||'';return o}
+function showOcr(o){const g=o.GioiTinh;$('#sh').innerHTML=`<h2>Kiểm tra thông tin đã đọc</h2><div class="bn w">Đối chiếu với nhãn, nhất là mã y tế</div><label>Mã y tế<input id=om inputmode=numeric value="${E(o.ma)}"></label><label>Họ tên<input id=on value="${E(o.Ten)}"></label><div class=row><label>Giới tính<select id=og><option value="">Chọn</option><option ${g=='Nam'?'selected':''}>Nam</option><option ${g=='Nữ'?'selected':''}>Nữ</option></select></label><label>Năm sinh<input id=os type=number value="${E(o.NamSinh)}"></label></div><div class=row><button onclick=okOcr()>Tiếp tục</button><button class=g onclick="closeP();scan()">Chụp lại</button><button class=g onclick=closeP()>Hủy</button></div>`;$('#ov').hidden=false}
+function okOcr(){const ma=$('#om').value.trim();if(!ma)return toast('Nhập mã y tế');const o={Ten:$('#on').value.trim(),GioiTinh:$('#og').value,NamSinh:$('#os').value};closeP();openP(ma,o)}
 document.onvisibilitychange=()=>{if(!document.hidden&&S&&$('#ov').hidden)load()};
 S?initMain():initLogin();
 </script></body></html>
