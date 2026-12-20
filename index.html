@@ -1,5 +1,7 @@
-<!-- index.html - Phiên bản 1.2.0 (21/12/2026)
-Thay đổi so với bản 1.1.1:
+<!-- index.html - Phiên bản 1.2.1 (21/12/2026)
+Thay đổi so với bản 1.2.0:
+- Hiện số phiên bản trên màn hình đăng nhập và đầu danh sách để biết đang chạy đúng bản mới
+Bản 1.2.0 so với 1.1.1:
 - Tách 2 dòng chữ trên ảnh, phóng to và đọc riêng từng dòng (chế độ 1 dòng) để bớt dính chữ, sai dấu
 - Lọc tên BN bằng từ điển họ/tên đệm/tên Việt: tách chữ dính, sửa chữ sai dấu hoặc sai 1-2 ký tự
 - Khung quét cao gấp rưỡi, nâng khung lên cao hơn một chút
@@ -44,7 +46,7 @@ pre{white-space:pre-wrap;font:inherit;font-size:.85rem;margin:6px 0 0;padding:6p
 [hidden]{display:none!important}
 </style></head><body>
 <div id=bz hidden>Đang xử lý…</div><div id=ts hidden></div>
-<main id=lg hidden><h1>Theo dõi BN cấp cứu</h1>
+<main id=lg hidden><h1>Theo dõi BN cấp cứu <small>v1.2.1</small></h1>
 <label>Phiên trực<select id=ph></select></label>
 <label>Bác sĩ<select id=bs onchange="$('#nl').hidden=this.value!='__new'"></select></label>
 <label id=nl hidden>Tên của bạn<input id=nm></label>
@@ -67,7 +69,7 @@ function toast(m){const t=$('#ts');t.textContent=m;t.hidden=false;clearTimeout(t
 async function initLogin(){$('#mn').hidden=true;$('#lg').hidden=false;try{const j=await api('sessions');$('#ph').innerHTML=j.phien.map(p=>`<option value="${E(p.id)}">${E(p.ten)}</option>`).join('');$('#bs').innerHTML=j.bs.map(b=>`<option>${E(b)}</option>`).join('')+'<option value="__new">+ Thêm tên mới…</option>';$('#nl').hidden=j.bs.length>0?true:false;if(!j.bs.length)$('#bs').value='__new'}catch(e){toast(e.message)}}
 async function doLogin(){const nw=$('#bs').value=='__new',ten=(nw?$('#nm').value:$('#bs').value).trim(),mk=$('#mk').value;if(!ten||!mk)return toast('Nhập tên và mật khẩu');try{const j=await api('login',{phien:$('#ph').value,ten,mk,moi:nw});S={phien:$('#ph').value,pn:$('#ph').selectedOptions[0].text,ten:j.ten,mk};sessionStorage.setItem('s',JSON.stringify(S));initMain()}catch(e){toast(e.message)}}
 function logout(){sessionStorage.removeItem('s');S=null;initLogin()}
-function initMain(){$('#lg').hidden=true;$('#mn').hidden=false;$('#who').textContent=S.ten;$('#pn').textContent=S.pn;load();setTimeout(()=>getW().catch(()=>{}),1500)}
+function initMain(){$('#lg').hidden=true;$('#mn').hidden=false;$('#who').textContent=S.ten;$('#pn').textContent=S.pn+' · v1.2.1';load();setTimeout(()=>getW().catch(()=>{}),1500)}
 async function load(){try{const j=await api('list',S);L=j.rows;DR=j.bs;render()}catch(e){toast(e.message)}}
 const isD=r=>DONE.some(d=>r.YLenh.includes(d)),grp=d=>L.filter(r=>isD(r)==d).sort((a,b)=>a.TGTiepNhan<b.TGTiepNhan?-1:1);
 function card(r,i){const age=r.NamSinh?new Date().getFullYear()-r.NamSinh:'';return `<div class="it ${isD(r)?'d':''}" data-ma="${E(r.MaYTe)}"><b>${i+1}. ${E(r.Ten)}</b> <small>${E(r.GioiTinh)}${age!==''?' · '+age+' tuổi':''} · ${E(r.MaYTe)}</small><div class=m>Tiếp nhận ${fmt(r.TGTiepNhan)} · Thao tác cuối ${fmt(r.TGCuoi)}</div><div class=y>${E(r.YLenh)||'<i>Chưa có y lệnh</i>'}${r.NhanTu?` <em>nhận từ ${E(r.NhanTu)}</em>`:''}${r.cung.length?` <em>cùng theo dõi với ${E(r.cung.join(', '))}</em>`:''}</div>${r.GhiChu?`<pre>${E(r.GhiChu)}</pre>`:''}</div>`}
