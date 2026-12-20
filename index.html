@@ -1,5 +1,9 @@
-<!-- index.html - Phiên bản 1.2.1 (21/12/2026)
-Thay đổi so với bản 1.2.0:
+<!-- index.html - Phiên bản 1.2.2 (21/12/2026)
+Thay đổi so với bản 1.2.1:
+- Sửa lỗi tách dòng: nhận diện và loại phần mã vạch (các vạch đều nhau) khỏi vùng đọc chữ, nên dòng tên BN không còn bị bỏ sót
+- Dùng ngưỡng đen/trắng tự động (Otsu) để tách dòng ổn định hơn khi ảnh có bóng đổ
+- Màn hình kiểm tra có mục "Chữ đọc thô" để xem máy đã đọc ra gì
+Bản 1.2.1 so với 1.2.0:
 - Hiện số phiên bản trên màn hình đăng nhập và đầu danh sách để biết đang chạy đúng bản mới
 Bản 1.2.0 so với 1.1.1:
 - Tách 2 dòng chữ trên ảnh, phóng to và đọc riêng từng dòng (chế độ 1 dòng) để bớt dính chữ, sai dấu
@@ -46,7 +50,7 @@ pre{white-space:pre-wrap;font:inherit;font-size:.85rem;margin:6px 0 0;padding:6p
 [hidden]{display:none!important}
 </style></head><body>
 <div id=bz hidden>Đang xử lý…</div><div id=ts hidden></div>
-<main id=lg hidden><h1>Theo dõi BN cấp cứu <small>v1.2.1</small></h1>
+<main id=lg hidden><h1>Theo dõi BN cấp cứu <small>v1.2.2</small></h1>
 <label>Phiên trực<select id=ph></select></label>
 <label>Bác sĩ<select id=bs onchange="$('#nl').hidden=this.value!='__new'"></select></label>
 <label id=nl hidden>Tên của bạn<input id=nm></label>
@@ -69,7 +73,7 @@ function toast(m){const t=$('#ts');t.textContent=m;t.hidden=false;clearTimeout(t
 async function initLogin(){$('#mn').hidden=true;$('#lg').hidden=false;try{const j=await api('sessions');$('#ph').innerHTML=j.phien.map(p=>`<option value="${E(p.id)}">${E(p.ten)}</option>`).join('');$('#bs').innerHTML=j.bs.map(b=>`<option>${E(b)}</option>`).join('')+'<option value="__new">+ Thêm tên mới…</option>';$('#nl').hidden=j.bs.length>0?true:false;if(!j.bs.length)$('#bs').value='__new'}catch(e){toast(e.message)}}
 async function doLogin(){const nw=$('#bs').value=='__new',ten=(nw?$('#nm').value:$('#bs').value).trim(),mk=$('#mk').value;if(!ten||!mk)return toast('Nhập tên và mật khẩu');try{const j=await api('login',{phien:$('#ph').value,ten,mk,moi:nw});S={phien:$('#ph').value,pn:$('#ph').selectedOptions[0].text,ten:j.ten,mk};sessionStorage.setItem('s',JSON.stringify(S));initMain()}catch(e){toast(e.message)}}
 function logout(){sessionStorage.removeItem('s');S=null;initLogin()}
-function initMain(){$('#lg').hidden=true;$('#mn').hidden=false;$('#who').textContent=S.ten;$('#pn').textContent=S.pn+' · v1.2.1';load();setTimeout(()=>getW().catch(()=>{}),1500)}
+function initMain(){$('#lg').hidden=true;$('#mn').hidden=false;$('#who').textContent=S.ten;$('#pn').textContent=S.pn+' · v1.2.2';load();setTimeout(()=>getW().catch(()=>{}),1500)}
 async function load(){try{const j=await api('list',S);L=j.rows;DR=j.bs;render()}catch(e){toast(e.message)}}
 const isD=r=>DONE.some(d=>r.YLenh.includes(d)),grp=d=>L.filter(r=>isD(r)==d).sort((a,b)=>a.TGTiepNhan<b.TGTiepNhan?-1:1);
 function card(r,i){const age=r.NamSinh?new Date().getFullYear()-r.NamSinh:'';return `<div class="it ${isD(r)?'d':''}" data-ma="${E(r.MaYTe)}"><b>${i+1}. ${E(r.Ten)}</b> <small>${E(r.GioiTinh)}${age!==''?' · '+age+' tuổi':''} · ${E(r.MaYTe)}</small><div class=m>Tiếp nhận ${fmt(r.TGTiepNhan)} · Thao tác cuối ${fmt(r.TGCuoi)}</div><div class=y>${E(r.YLenh)||'<i>Chưa có y lệnh</i>'}${r.NhanTu?` <em>nhận từ ${E(r.NhanTu)}</em>`:''}${r.cung.length?` <em>cùng theo dõi với ${E(r.cung.join(', '))}</em>`:''}</div>${r.GhiChu?`<pre>${E(r.GhiChu)}</pre>`:''}</div>`}
@@ -102,13 +106,15 @@ async function snap(){const v=$('#vd');if(!FR||!v.videoWidth||snap.b)return;snap
 try{const sw=FR.w*v.videoWidth,sh=FR.h*v.videoHeight,c=document.createElement('canvas');c.width=1000;c.height=Math.round(sh*1000/sw);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,FR.x*v.videoWidth,FR.y*v.videoHeight,sw,sh,0,0,c.width,c.height);
 const im=x.getImageData(0,0,c.width,c.height),d=im.data;let lo=255,hi=0;for(let i=0;i<d.length;i+=4){const g=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=g;if(g<lo)lo=g;if(g>hi)hi=g}
 const k=255/Math.max(1,hi-lo);for(let i=0;i<d.length;i+=4){d[i]=d[i+1]=d[i+2]=Math.max(0,Math.min(255,(d[i]-lo)*k))}x.putImageData(im,0,0);
-$('#sm').textContent='Đang đọc…';const w=await getW(),W0=c.width,H0=c.height,px=x.getImageData(0,0,W0,H0).data,ink=[];
-for(let r=0;r<H0;r++){let n=0;for(let q=0;q<W0;q++)if(px[(r*W0+q)*4]<110)n++;ink[r]=n}
+$('#sm').textContent='Đang đọc…';const w=await getW(),W0=c.width,H0=c.height,px=x.getImageData(0,0,W0,H0).data,ink=[],hs=new Array(256).fill(0);
+for(let i=0;i<px.length;i+=4)hs[px[i]]++;let sm=0,sb=0,wb=0,mx=0,th=110;const tot=W0*H0;for(let i=0;i<256;i++)sm+=i*hs[i];
+for(let i=0;i<256;i++){wb+=hs[i];const wf=tot-wb;if(!wb)continue;if(!wf)break;sb+=i*hs[i];const mb=sb/wb,mf=(sm-sb)/wf,v=wb*wf*(mb-mf)*(mb-mf);if(v>mx){mx=v;th=i}}
+for(let r=0;r<H0;r++){let n=0;for(let q=0;q<W0;q++)if(px[(r*W0+q)*4]<th)n++;ink[r]=n}
 const t0=Math.max(3,W0*.02),sg=[];for(let r=0;r<H0;r++)if(ink[r]>t0){const L=sg[sg.length-1];if(L&&r-L[1]<=6)L[1]=r;else sg.push([r,r])}
-const bd=sg.filter(g=>g[1]-g[0]>=12).map(g=>{let n=0;for(let r=g[0];r<=g[1];r++)n+=ink[r];return{g,n,m:n/(g[1]-g[0]+1)}}).filter(o=>o.m<.35*W0).sort((a,b)=>b.n-a.n).slice(0,2).sort((a,b)=>a.g[0]-b.g[0]);
+const bd=sg.filter(g=>g[1]-g[0]>=12).map(g=>{let n=0,q=0;const h=g[1]-g[0]+1;for(let r=g[0];r<=g[1];r++)n+=ink[r];const m=n/h;for(let r=g[0];r<=g[1];r++)q+=(ink[r]-m)**2;return{g,n,m,cv:Math.sqrt(q/h)/m}}).filter(o=>o.m<.5*W0&&o.cv>.12).sort((a,b)=>b.n-a.n).slice(0,2).sort((a,b)=>a.g[0]-b.g[0]);
 const rd=async(g,psm)=>{const y0=Math.max(0,g[0]-8),h=Math.min(H0,g[1]+9)-y0,k=Math.min(80/h,1800/W0),cv=document.createElement('canvas');cv.width=Math.round(W0*k);cv.height=Math.round(h*k);cv.getContext('2d').drawImage(c,0,y0,W0,h,0,0,cv.width,cv.height);await w.setParameters({tessedit_pageseg_mode:psm});return (await w.recognize(cv)).data.text};
 let txt;if(bd.length==2)txt=(await rd(bd[0].g,'7'))+'\n'+(await rd(bd[1].g,'7'));else{await w.setParameters({tessedit_pageseg_mode:'6'});txt=(await w.recognize(c)).data.text}
-const o=parseLabel(txt);stopScan();showOcr(o)}
+const o=parseLabel(txt);o.raw=txt;stopScan();showOcr(o)}
 catch(e){$('#sm').textContent='Lỗi đọc chữ: '+e.message}finally{snap.b=0}}
 const sp=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[Đđ]/g,'D').toUpperCase();
 const DW=[...new Set('NGUYỄN TRẦN LÊ PHẠM HOÀNG HUỲNH PHAN VŨ VÕ ĐẶNG BÙI ĐỖ HỒ NGÔ DƯƠNG LÝ ĐINH ĐOÀN TRƯƠNG LÂM MAI TRỊNH LƯƠNG TÔN HÀ TẠ CAO LA QUÁCH THÁI VƯƠNG DIỆP CHÂU TỪ TIÊU TỐNG LẠI LÃ LỤC LIÊU ÂU HÀN KIỀU KHỔNG MÃ TĂNG THÂN TRIỆU VI DOÃN ĐÀO LƯU LỮ MẠC NÔNG PHÙNG HỨA KHA DƯ CHU VĂN THỊ HỮU ĐỨC THANH NGỌC MINH QUANG THÀNH ANH KIM HỒNG BẢO XUÂN THU THÙY THUỲ PHƯƠNG HẢI TRUNG CÔNG ĐÌNH QUỐC TUẤN TẤN GIA NHƯ MỸ DIỄM KHÁNH HOÀI THIÊN TRỌNG TRƯỜNG PHÚ PHÚC LỘC TÀI ĐĂNG KHẮC NHẬT THẾ SỸ NGUYÊN BÍCH TUYẾT KIỀU DIỆU NGÂN THẢO HIỀN HUYỀN LINH TRANG TRÂM TRINH NHI NHUNG OANH QUỲNH UYÊN VÂN YẾN LAN LIÊN LOAN HẠNH HẰNG HƯƠNG HOA HÒA HUỆ MY NGA NHÀN PHƯỢNG SƯƠNG THƠ THƯƠNG THỦY THỤC TIÊN TIẾN TIỀN TÂM TRÂN TRÚC VY AN ÁNH BÌNH CHI DUNG DUYÊN GIANG HIỆP HIẾU HUY HÙNG HƯNG KHANG KHOA KHÔI KIỆT LONG LUÂN NAM NGHĨA NHÂN PHÁT PHONG QUÂN SANG SƠN TÂN THẮNG THIỆN THỊNH TOÀN TRÍ TÚ TÙNG TƯỜNG VIỆT VINH CƯỜNG DŨNG DUY ĐẠT ĐẠI ĐÔNG HẬU HIỂN HỌC LÂN LỢI LUẬT MẠNH NGHỊ PHÁP PHƯỚC QUẾ QUYỀN QUYẾT SÁNG THỌ THUẬN TÍN VIỆN XUYÊN HIỆU HÂN NHÃ PHI TRÀ TRẦM THÚY LỆ LƯỢNG MẪN SEN SÁU HOÀNG HÂN KIÊN HÂN THƯ THUẬN TRƯƠNG PHÚC BẰNG CHÍNH DƯƠNG ĐIỀN GẤM HIỀN HOÀNG LIÊM LỘC NGỌC NHẤT PHỤNG QUÝ TOẢN TRUNG VƯỢNG'.split(' '))],DS=new Set(DW),DM={};DW.forEach(w=>(DM[sp(w)]=DM[sp(w)]||[]).push(w));
@@ -124,7 +130,7 @@ function parseLabel(t){const ls=t.split('\n').map(l=>l.trim()).filter(Boolean),f
 for(let i=0;i<ls.length&&ci<0;i++){const m=ls[i].match(/\d[\dOoIlSB|]{5,}/);if(m){ci=i;o.ma=fx(m[0]).replace(/\D/g,'');const r=ls[i].replace(m[0],' ');o.GioiTinh=/nam/i.test(r)?'Nam':/N[ữưúu]/i.test(r)?'Nữ':'';const y=fx(r).match(/(19|20)\d{2}/);if(y&&+y[0]<=new Date().getFullYear())o.NamSinh=y[0]}}
 const cl=z=>z.replace(/[^\p{L}\s]/gu,' ').replace(/\s+/g,' ').trim();
 o.Ten=ci>=0?cl(ls.slice(ci+1).join(' ')):ls.map(cl).sort((a,b)=>b.length-a.length)[0]||'';o.Ten=fixName(o.Ten);return o}
-function showOcr(o){const g=o.GioiTinh;$('#sh').innerHTML=`<h2>Kiểm tra thông tin đã đọc</h2><div class="bn w">Đối chiếu với nhãn, nhất là mã y tế</div><label>Mã y tế<input id=om inputmode=numeric value="${E(o.ma)}"></label><label>Họ tên<input id=on value="${E(o.Ten)}"></label><div class=row><label>Giới tính<select id=og><option value="">Chọn</option><option ${g=='Nam'?'selected':''}>Nam</option><option ${g=='Nữ'?'selected':''}>Nữ</option></select></label><label>Năm sinh<input id=os type=number value="${E(o.NamSinh)}"></label></div><div class=row><button onclick=okOcr()>Tiếp tục</button><button class=g onclick="closeP();scan()">Chụp lại</button><button class=g onclick=closeP()>Hủy</button></div>`;$('#ov').hidden=false}
+function showOcr(o){const g=o.GioiTinh;$('#sh').innerHTML=`<h2>Kiểm tra thông tin đã đọc</h2><div class="bn w">Đối chiếu với nhãn, nhất là mã y tế</div><label>Mã y tế<input id=om inputmode=numeric value="${E(o.ma)}"></label><label>Họ tên<input id=on value="${E(o.Ten)}"></label><div class=row><label>Giới tính<select id=og><option value="">Chọn</option><option ${g=='Nam'?'selected':''}>Nam</option><option ${g=='Nữ'?'selected':''}>Nữ</option></select></label><label>Năm sinh<input id=os type=number value="${E(o.NamSinh)}"></label></div>${o.raw?`<details><summary><small>Chữ đọc thô</small></summary><pre>${E(o.raw)}</pre></details>`:''}<div class=row><button onclick=okOcr()>Tiếp tục</button><button class=g onclick="closeP();scan()">Chụp lại</button><button class=g onclick=closeP()>Hủy</button></div>`;$('#ov').hidden=false}
 function okOcr(){const ma=$('#om').value.trim();if(!ma)return toast('Nhập mã y tế');const o={Ten:$('#on').value.trim(),GioiTinh:$('#og').value,NamSinh:$('#os').value};closeP();openP(ma,o)}
 document.onvisibilitychange=()=>{if(!document.hidden&&S&&$('#ov').hidden)load()};
 S?initMain():initLogin();
