@@ -1,5 +1,10 @@
-<!-- index.html - Phiên bản 1.1.1 (21/12/2026)
-Thay đổi so với bản 1.1.0:
+<!-- index.html - Phiên bản 1.2.0 (21/12/2026)
+Thay đổi so với bản 1.1.1:
+- Tách 2 dòng chữ trên ảnh, phóng to và đọc riêng từng dòng (chế độ 1 dòng) để bớt dính chữ, sai dấu
+- Lọc tên BN bằng từ điển họ/tên đệm/tên Việt: tách chữ dính, sửa chữ sai dấu hoặc sai 1-2 ký tự
+- Khung quét cao gấp rưỡi, nâng khung lên cao hơn một chút
+- Nút "Chụp và đọc" cố định sát đáy màn hình, không còn bị trôi ra ngoài
+Bản 1.1.1 so với 1.1.0:
 - Gắn sẵn URL Google Apps Script (API) vào file, không cần sửa khi triển khai
 Bản 1.1.0 (21/12/2026) so với 1.0.0:
 - Bỏ quét mã vạch; thay bằng chụp nhãn và đọc chữ (OCR Tesseract.js, tiếng Việt) ngay trên máy
@@ -33,7 +38,7 @@ pre{white-space:pre-wrap;font:inherit;font-size:.85rem;margin:6px 0 0;padding:6p
 .bn{padding:8px 10px;border-radius:6px;background:var(--ac);color:var(--on);font-weight:600;margin-bottom:10px}.bn.w{background:var(--wa);color:#fff}
 .ck{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}.ck label{display:flex;align-items:center;gap:8px;margin:0;color:var(--ink);padding:8px;border:1px solid var(--ln);border-radius:6px;background:var(--card)}.ck input{width:auto;margin:0}
 #ov,#sc{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:12px;z-index:5}#sh{max-width:640px;margin:0 auto}
-#sc{background:#000;color:#fff;text-align:center}#vw{position:relative;max-width:640px;margin:0 auto;overflow:hidden}#vd{width:100%;display:block}#fr{position:absolute;border:3px solid #4fc3c3;border-radius:6px;box-shadow:0 0 0 999px rgba(0,0,0,.55)}
+#sc{background:#000;color:#fff;text-align:center}#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 28px);max-width:640px;margin:0 auto;display:flex;gap:8px}#sm{margin:6px 12px}#vw{position:relative;max-width:640px;margin:0 auto;overflow:hidden}#vd{width:100%;display:block}#fr{position:absolute;border:3px solid #4fc3c3;border-radius:6px;box-shadow:0 0 0 999px rgba(0,0,0,.55)}
 #ts{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px;border-radius:6px;z-index:9}
 #bz{position:fixed;top:0;left:0;right:0;text-align:center;background:var(--ac);color:var(--on);font-size:.8rem;padding:3px;z-index:9}
 [hidden]{display:none!important}
@@ -50,7 +55,7 @@ pre{white-space:pre-wrap;font:inherit;font-size:.85rem;margin:6px 0 0;padding:6p
 <div class=row><input id=mm placeholder="Nhập tay mã y tế" style="margin:0"><button class=g style="flex:none" onclick="openP($('#mm').value.trim())">Mở</button></div>
 <div id=ls></div></main>
 <div id=ov hidden><div id=sh></div></div>
-<div id=sc hidden><div id=vw><video id=vd playsinline muted></video><div id=fr></div></div><p id=sm></p><div class=row style="max-width:640px;margin:8px auto"><button onclick=snap()>Chụp và đọc</button><button class=g style="color:#fff" onclick=stopScan()>Đóng</button></div></div>
+<div id=sc hidden><p id=sm></p><div id=vw><video id=vd playsinline muted></video><div id=fr></div></div><div id=bar><button onclick=snap()>Chụp và đọc</button><button class=g style="color:#fff" onclick=stopScan()>Đóng</button></div></div>
 <script>
 const API='https://script.google.com/macros/s/AKfycbwYn1ddbWObMlKFN0t5R-5jwG39wyB-jlKo5q4kj35wm4MAmFz6Kg0mLWgs6Bf7D8I/exec';
 const YL=['Cho thuốc','Chờ CLS','Mời hội chẩn','Nhập viện','Ra viện','Bàn giao'],DONE=['Nhập viện','Ra viện','Bàn giao'];
@@ -87,7 +92,7 @@ try{await api('save',{...S,ma:P.ma,mode:P.mode,bn:{ten,gt:$('#fg').value,ns:$('#
 let W=null,FR=null;
 function loadT(){return window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(new Error('Không tải được bộ đọc chữ'));document.head.appendChild(s)})}
 function getW(){return W||(W=(async()=>{await loadT();const w=await Tesseract.createWorker('vie');await w.setParameters({tessedit_pageseg_mode:'6'});return w})().catch(e=>{W=null;throw e}))}
-function setFr(){const v=$('#vd');if(!v.videoWidth)return;const fw=.92,fh=Math.min(.5,fw*v.videoWidth/5/v.videoHeight);FR={x:(1-fw)/2,y:(1-fh)/2,w:fw,h:fh};const f=$('#fr').style;f.left=FR.x*100+'%';f.top=FR.y*100+'%';f.width=FR.w*100+'%';f.height=FR.h*100+'%'}
+function setFr(){const v=$('#vd');if(!v.videoWidth)return;const fw=.92,fh=Math.min(.6,fw*v.videoWidth/3.3/v.videoHeight);FR={x:(1-fw)/2,y:Math.max(0,.4-fh/2),w:fw,h:fh};const f=$('#fr').style;f.left=FR.x*100+'%';f.top=FR.y*100+'%';f.width=FR.w*100+'%';f.height=FR.h*100+'%'}
 async function scan(){$('#sc').hidden=false;$('#sm').textContent='Đặt 2 dòng chữ đậm (số - giới - năm sinh, và họ tên) vừa khung, tránh mã vạch';getW().catch(()=>{});
 try{stm=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});const v=$('#vd');v.onloadedmetadata=setFr;v.srcObject=stm;await v.play();setFr()}catch(e){$('#sm').textContent='Không mở được camera: '+e.message}}
 function stopScan(){stm&&stm.getTracks().forEach(t=>t.stop());stm=null;$('#sc').hidden=true}
@@ -95,12 +100,28 @@ async function snap(){const v=$('#vd');if(!FR||!v.videoWidth||snap.b)return;snap
 try{const sw=FR.w*v.videoWidth,sh=FR.h*v.videoHeight,c=document.createElement('canvas');c.width=1000;c.height=Math.round(sh*1000/sw);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,FR.x*v.videoWidth,FR.y*v.videoHeight,sw,sh,0,0,c.width,c.height);
 const im=x.getImageData(0,0,c.width,c.height),d=im.data;let lo=255,hi=0;for(let i=0;i<d.length;i+=4){const g=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=g;if(g<lo)lo=g;if(g>hi)hi=g}
 const k=255/Math.max(1,hi-lo);for(let i=0;i<d.length;i+=4){d[i]=d[i+1]=d[i+2]=Math.max(0,Math.min(255,(d[i]-lo)*k))}x.putImageData(im,0,0);
-$('#sm').textContent='Đang đọc…';const w=await getW(),r=await w.recognize(c);const o=parseLabel(r.data.text);stopScan();showOcr(o)}
+$('#sm').textContent='Đang đọc…';const w=await getW(),W0=c.width,H0=c.height,px=x.getImageData(0,0,W0,H0).data,ink=[];
+for(let r=0;r<H0;r++){let n=0;for(let q=0;q<W0;q++)if(px[(r*W0+q)*4]<110)n++;ink[r]=n}
+const t0=Math.max(3,W0*.02),sg=[];for(let r=0;r<H0;r++)if(ink[r]>t0){const L=sg[sg.length-1];if(L&&r-L[1]<=6)L[1]=r;else sg.push([r,r])}
+const bd=sg.filter(g=>g[1]-g[0]>=12).map(g=>{let n=0;for(let r=g[0];r<=g[1];r++)n+=ink[r];return{g,n,m:n/(g[1]-g[0]+1)}}).filter(o=>o.m<.35*W0).sort((a,b)=>b.n-a.n).slice(0,2).sort((a,b)=>a.g[0]-b.g[0]);
+const rd=async(g,psm)=>{const y0=Math.max(0,g[0]-8),h=Math.min(H0,g[1]+9)-y0,k=Math.min(80/h,1800/W0),cv=document.createElement('canvas');cv.width=Math.round(W0*k);cv.height=Math.round(h*k);cv.getContext('2d').drawImage(c,0,y0,W0,h,0,0,cv.width,cv.height);await w.setParameters({tessedit_pageseg_mode:psm});return (await w.recognize(cv)).data.text};
+let txt;if(bd.length==2)txt=(await rd(bd[0].g,'7'))+'\n'+(await rd(bd[1].g,'7'));else{await w.setParameters({tessedit_pageseg_mode:'6'});txt=(await w.recognize(c)).data.text}
+const o=parseLabel(txt);stopScan();showOcr(o)}
 catch(e){$('#sm').textContent='Lỗi đọc chữ: '+e.message}finally{snap.b=0}}
+const sp=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[Đđ]/g,'D').toUpperCase();
+const DW=[...new Set('NGUYỄN TRẦN LÊ PHẠM HOÀNG HUỲNH PHAN VŨ VÕ ĐẶNG BÙI ĐỖ HỒ NGÔ DƯƠNG LÝ ĐINH ĐOÀN TRƯƠNG LÂM MAI TRỊNH LƯƠNG TÔN HÀ TẠ CAO LA QUÁCH THÁI VƯƠNG DIỆP CHÂU TỪ TIÊU TỐNG LẠI LÃ LỤC LIÊU ÂU HÀN KIỀU KHỔNG MÃ TĂNG THÂN TRIỆU VI DOÃN ĐÀO LƯU LỮ MẠC NÔNG PHÙNG HỨA KHA DƯ CHU VĂN THỊ HỮU ĐỨC THANH NGỌC MINH QUANG THÀNH ANH KIM HỒNG BẢO XUÂN THU THÙY THUỲ PHƯƠNG HẢI TRUNG CÔNG ĐÌNH QUỐC TUẤN TẤN GIA NHƯ MỸ DIỄM KHÁNH HOÀI THIÊN TRỌNG TRƯỜNG PHÚ PHÚC LỘC TÀI ĐĂNG KHẮC NHẬT THẾ SỸ NGUYÊN BÍCH TUYẾT KIỀU DIỆU NGÂN THẢO HIỀN HUYỀN LINH TRANG TRÂM TRINH NHI NHUNG OANH QUỲNH UYÊN VÂN YẾN LAN LIÊN LOAN HẠNH HẰNG HƯƠNG HOA HÒA HUỆ MY NGA NHÀN PHƯỢNG SƯƠNG THƠ THƯƠNG THỦY THỤC TIÊN TIẾN TIỀN TÂM TRÂN TRÚC VY AN ÁNH BÌNH CHI DUNG DUYÊN GIANG HIỆP HIẾU HUY HÙNG HƯNG KHANG KHOA KHÔI KIỆT LONG LUÂN NAM NGHĨA NHÂN PHÁT PHONG QUÂN SANG SƠN TÂN THẮNG THIỆN THỊNH TOÀN TRÍ TÚ TÙNG TƯỜNG VIỆT VINH CƯỜNG DŨNG DUY ĐẠT ĐẠI ĐÔNG HẬU HIỂN HỌC LÂN LỢI LUẬT MẠNH NGHỊ PHÁP PHƯỚC QUẾ QUYỀN QUYẾT SÁNG THỌ THUẬN TÍN VIỆN XUYÊN HIỆU HÂN NHÃ PHI TRÀ TRẦM THÚY LỆ LƯỢNG MẪN SEN SÁU HOÀNG HÂN KIÊN HÂN THƯ THUẬN TRƯƠNG PHÚC BẰNG CHÍNH DƯƠNG ĐIỀN GẤM HIỀN HOÀNG LIÊM LỘC NGỌC NHẤT PHỤNG QUÝ TOẢN TRUNG VƯỢNG'.split(' '))],DS=new Set(DW),DM={};DW.forEach(w=>(DM[sp(w)]=DM[sp(w)]||[]).push(w));
+function lev(a,b){const m=[];for(let i=0;i<=a.length;i++){m[i]=[i];for(let j=1;j<=b.length;j++)m[i][j]=i?Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]==b[j-1]?0:1)):j}return m[a.length][b.length]}
+const pk=(o,cs)=>cs.reduce((a,c)=>lev(o,c)<lev(o,a)?c:a);
+function fixWord(w){w=w.normalize('NFC');if(DS.has(w))return[w];const k=sp(w),n=k.length;if(DM[k])return[pk(w,DM[k])];
+if(n>=6){const b=Array(n+1).fill(null);b[0]=[];for(let i=0;i<n;i++)if(b[i])for(let j=i+1;j<=n;j++)if(DM[k.slice(i,j)]){const c=b[i].concat([[i,j]]);if(!b[j]||c.length<b[j].length)b[j]=c}
+if(b[n])return b[n].map(([i,j])=>{const o=w.slice(i,j);return DS.has(o)?o:pk(o,DM[k.slice(i,j)])})}
+if(n>3){let bs=null,bd=9,bsc=99;DW.forEach(c=>{const z=sp(c);if(Math.abs(z.length-n)<=1){const d=lev(k,z),q=d*2+Math.abs(z.length-n);if(q<bsc){bsc=q;bd=d;bs=c}}});if(bs&&bd<=(n<=5?1:2))return[bs]}
+return[w]}
+const fixName=s=>s.toUpperCase().split(' ').filter(t=>t.length>1).flatMap(fixWord).join(' ');
 function parseLabel(t){const ls=t.split('\n').map(l=>l.trim()).filter(Boolean),fx=z=>z.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1').replace(/S/g,'5').replace(/B/g,'8'),o={ma:'',Ten:'',GioiTinh:'',NamSinh:''};let ci=-1;
 for(let i=0;i<ls.length&&ci<0;i++){const m=ls[i].match(/\d[\dOoIlSB|]{5,}/);if(m){ci=i;o.ma=fx(m[0]).replace(/\D/g,'');const r=ls[i].replace(m[0],' ');o.GioiTinh=/nam/i.test(r)?'Nam':/N[ữưúu]/i.test(r)?'Nữ':'';const y=fx(r).match(/(19|20)\d{2}/);if(y&&+y[0]<=new Date().getFullYear())o.NamSinh=y[0]}}
 const cl=z=>z.replace(/[^\p{L}\s]/gu,' ').replace(/\s+/g,' ').trim();
-o.Ten=ci>=0?cl(ls.slice(ci+1).join(' ')):ls.map(cl).sort((a,b)=>b.length-a.length)[0]||'';return o}
+o.Ten=ci>=0?cl(ls.slice(ci+1).join(' ')):ls.map(cl).sort((a,b)=>b.length-a.length)[0]||'';o.Ten=fixName(o.Ten);return o}
 function showOcr(o){const g=o.GioiTinh;$('#sh').innerHTML=`<h2>Kiểm tra thông tin đã đọc</h2><div class="bn w">Đối chiếu với nhãn, nhất là mã y tế</div><label>Mã y tế<input id=om inputmode=numeric value="${E(o.ma)}"></label><label>Họ tên<input id=on value="${E(o.Ten)}"></label><div class=row><label>Giới tính<select id=og><option value="">Chọn</option><option ${g=='Nam'?'selected':''}>Nam</option><option ${g=='Nữ'?'selected':''}>Nữ</option></select></label><label>Năm sinh<input id=os type=number value="${E(o.NamSinh)}"></label></div><div class=row><button onclick=okOcr()>Tiếp tục</button><button class=g onclick="closeP();scan()">Chụp lại</button><button class=g onclick=closeP()>Hủy</button></div>`;$('#ov').hidden=false}
 function okOcr(){const ma=$('#om').value.trim();if(!ma)return toast('Nhập mã y tế');const o={Ten:$('#on').value.trim(),GioiTinh:$('#og').value,NamSinh:$('#os').value};closeP();openP(ma,o)}
 document.onvisibilitychange=()=>{if(!document.hidden&&S&&$('#ov').hidden)load()};
