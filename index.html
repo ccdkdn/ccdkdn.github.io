@@ -65,7 +65,7 @@ pre{white-space:pre-wrap;font:inherit;font-size:.85rem;margin:6px 0 0;padding:6p
 <div id=ov hidden><div id=sh></div></div>
 <div id=sc hidden><p id=sm></p><div id=vw><video id=vd playsinline muted></video><div id=fr></div></div><div id=bar><button onclick=snap()>Chụp và đọc</button><button class=g style="color:#fff" onclick=stopScan()>Đóng</button></div></div>
 <script>
-const API='https://script.google.com/macros/s/AKfycbwYn1ddbWObMlKFN0t5R-5jwG39wyB-jlKo5q4kj35wm4MAmFz6Kg0mLWgs6Bf7D8I/exec';
+const API='https://script.google.com/macros/s/AKfycbzqUtVrcbGIcHKNVIyLJMUqcTebvabQHWGeL8LZax5doSLtOQSXloIKRugZnx8bmMk/exec';
 const YL=['Cho thuốc','Chờ CLS','Mời hội chẩn','Nhập viện','Ra viện','Bàn giao'],DONE=['Nhập viện','Ra viện','Bàn giao'];
 const $=s=>document.querySelector(s),E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=t=>{if(!t)return'';if(!/^\d{4}-\d\d-\d\d/.test(t)){const d=new Date(t);if(isNaN(d))return t;const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes())}return t.substr(8,2)+'/'+t.substr(5,2)+' '+t.substr(11,5)};
