@@ -1,5 +1,7 @@
-<!-- index.html - Phiên bản 1.2.2 (21/12/2026)
-Thay đổi so với bản 1.2.1:
+<!-- index.html - Phiên bản 1.2.3 (21/12/2026)
+Thay đổi so với bản 1.2.2:
+- Hiển thị giờ chịu được cả giá trị ngày giờ do Google Sheets tự đổi (đi cùng Code.gs 1.0.1)
+Bản 1.2.2 so với 1.2.1:
 - Sửa lỗi tách dòng: nhận diện và loại phần mã vạch (các vạch đều nhau) khỏi vùng đọc chữ, nên dòng tên BN không còn bị bỏ sót
 - Dùng ngưỡng đen/trắng tự động (Otsu) để tách dòng ổn định hơn khi ảnh có bóng đổ
 - Màn hình kiểm tra có mục "Chữ đọc thô" để xem máy đã đọc ra gì
@@ -50,7 +52,7 @@ pre{white-space:pre-wrap;font:inherit;font-size:.85rem;margin:6px 0 0;padding:6p
 [hidden]{display:none!important}
 </style></head><body>
 <div id=bz hidden>Đang xử lý…</div><div id=ts hidden></div>
-<main id=lg hidden><h1>Theo dõi BN cấp cứu <small>v1.2.2</small></h1>
+<main id=lg hidden><h1>Theo dõi BN cấp cứu <small>v1.2.3</small></h1>
 <label>Phiên trực<select id=ph></select></label>
 <label>Bác sĩ<select id=bs onchange="$('#nl').hidden=this.value!='__new'"></select></label>
 <label id=nl hidden>Tên của bạn<input id=nm></label>
@@ -66,14 +68,14 @@ pre{white-space:pre-wrap;font:inherit;font-size:.85rem;margin:6px 0 0;padding:6p
 const API='https://script.google.com/macros/s/AKfycbwYn1ddbWObMlKFN0t5R-5jwG39wyB-jlKo5q4kj35wm4MAmFz6Kg0mLWgs6Bf7D8I/exec';
 const YL=['Cho thuốc','Chờ CLS','Mời hội chẩn','Nhập viện','Ra viện','Bàn giao'],DONE=['Nhập viện','Ra viện','Bàn giao'];
 const $=s=>document.querySelector(s),E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmt=t=>t?t.substr(8,2)+'/'+t.substr(5,2)+' '+t.substr(11,5):'';
+const fmt=t=>{if(!t)return'';if(!/^\d{4}-\d\d-\d\d/.test(t)){const d=new Date(t);if(isNaN(d))return t;const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes())}return t.substr(8,2)+'/'+t.substr(5,2)+' '+t.substr(11,5)};
 let S=JSON.parse(sessionStorage.getItem('s')||'null'),L=[],DR=[],P=null,stm,run=0;
 async function api(a,d={}){$('#bz').hidden=false;try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,...d})});const j=await r.json();if(!j.ok)throw new Error(j.err);return j}finally{$('#bz').hidden=true}}
 function toast(m){const t=$('#ts');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
 async function initLogin(){$('#mn').hidden=true;$('#lg').hidden=false;try{const j=await api('sessions');$('#ph').innerHTML=j.phien.map(p=>`<option value="${E(p.id)}">${E(p.ten)}</option>`).join('');$('#bs').innerHTML=j.bs.map(b=>`<option>${E(b)}</option>`).join('')+'<option value="__new">+ Thêm tên mới…</option>';$('#nl').hidden=j.bs.length>0?true:false;if(!j.bs.length)$('#bs').value='__new'}catch(e){toast(e.message)}}
 async function doLogin(){const nw=$('#bs').value=='__new',ten=(nw?$('#nm').value:$('#bs').value).trim(),mk=$('#mk').value;if(!ten||!mk)return toast('Nhập tên và mật khẩu');try{const j=await api('login',{phien:$('#ph').value,ten,mk,moi:nw});S={phien:$('#ph').value,pn:$('#ph').selectedOptions[0].text,ten:j.ten,mk};sessionStorage.setItem('s',JSON.stringify(S));initMain()}catch(e){toast(e.message)}}
 function logout(){sessionStorage.removeItem('s');S=null;initLogin()}
-function initMain(){$('#lg').hidden=true;$('#mn').hidden=false;$('#who').textContent=S.ten;$('#pn').textContent=S.pn+' · v1.2.2';load();setTimeout(()=>getW().catch(()=>{}),1500)}
+function initMain(){$('#lg').hidden=true;$('#mn').hidden=false;$('#who').textContent=S.ten;$('#pn').textContent=S.pn+' · v1.2.3';load();setTimeout(()=>getW().catch(()=>{}),1500)}
 async function load(){try{const j=await api('list',S);L=j.rows;DR=j.bs;render()}catch(e){toast(e.message)}}
 const isD=r=>DONE.some(d=>r.YLenh.includes(d)),grp=d=>L.filter(r=>isD(r)==d).sort((a,b)=>a.TGTiepNhan<b.TGTiepNhan?-1:1);
 function card(r,i){const age=r.NamSinh?new Date().getFullYear()-r.NamSinh:'';return `<div class="it ${isD(r)?'d':''}" data-ma="${E(r.MaYTe)}"><b>${i+1}. ${E(r.Ten)}</b> <small>${E(r.GioiTinh)}${age!==''?' · '+age+' tuổi':''} · ${E(r.MaYTe)}</small><div class=m>Tiếp nhận ${fmt(r.TGTiepNhan)} · Thao tác cuối ${fmt(r.TGCuoi)}</div><div class=y>${E(r.YLenh)||'<i>Chưa có y lệnh</i>'}${r.NhanTu?` <em>nhận từ ${E(r.NhanTu)}</em>`:''}${r.cung.length?` <em>cùng theo dõi với ${E(r.cung.join(', '))}</em>`:''}</div>${r.GhiChu?`<pre>${E(r.GhiChu)}</pre>`:''}</div>`}
